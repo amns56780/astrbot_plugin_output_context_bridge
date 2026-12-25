@@ -789,6 +789,27 @@ class StaticAndMetadataTests(unittest.TestCase):
         self.assertTrue(str(metadata.get("short_desc", "")).strip())
         self.assertEqual(metadata.get("author"), "amns56780，DeepSeek")
 
+
+    def test_metadata_desc_contains_search_phrases_without_changing_tags(self):
+        import yaml
+
+        metadata = yaml.safe_load((PLUGIN_DIR / "metadata.yaml").read_text(encoding="utf-8"))
+        desc = metadata["desc"]
+        for phrase in (
+            "让下一轮 LLM 看见上一轮插件输出。",
+            "上下文",
+            "记忆",
+            "续聊",
+            "说人话",
+            "插件输出",
+        ):
+            self.assertIn(phrase, desc)
+        self.assertEqual(
+            metadata["tags"], ["context", "memory", "llm", "plugin-output"]
+        )
+        self.assertEqual(metadata["display_name"], "插件输出上下文桥接")
+        self.assertEqual(metadata["short_desc"], "让下一轮 LLM 看见上一轮插件输出。")
+
     def test_license_gitignore_and_ci_files_exist(self):
         license_text = (PLUGIN_DIR / "LICENSE").read_text(encoding="utf-8")
         self.assertIn("MIT License", license_text)

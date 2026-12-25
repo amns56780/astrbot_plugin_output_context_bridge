@@ -149,7 +149,7 @@ python -m pip install -r requirements-dev.txt
 python -m unittest discover -s tests -v
 ```
 
-结果：**Ran 52 tests ... OK**。测试用按 AstrBot 4.29.4 源码签名构造的轻量 stub，覆盖：LLM 结果跳过、模型错误结果跳过、空文本/None/纯媒体跳过、带 text 属性的非 Plain 组件不会被误当作正文、图文混合保留标记、来源识别与自跳过、同 event 重复不重、同 message id 去重、不同文本不误合并、umo 隔离、过期淘汰、TTL 配置、单条/总量截断、条数上限、注入后 consumed、一次性消费、同回合工具循环复用区块且不重复消费、重启后 pending 尚在/已消费不再出现、区块结构与观察语气、HTML 转义、system_prompt 完全不被修改、TextPart 带临时标记、同请求不重复追加、无 pending 不改动、enabled 关闭与运行时切换、日志不含正文/原始 umo、静态禁用 API 检查、metadata 与 schema 校验。
+结果：**Ran 53 tests ... OK**。测试用按 AstrBot 4.29.4 源码签名构造的轻量 stub，覆盖：LLM 结果跳过、模型错误结果跳过、空文本/None/纯媒体跳过、带 text 属性的非 Plain 组件不会被误当作正文、图文混合保留标记、来源识别与自跳过、同 event 重复不重、同 message id 去重、不同文本不误合并、umo 隔离、过期淘汰、TTL 配置、单条/总量截断、条数上限、注入后 consumed、一次性消费、同回合工具循环复用区块且不重复消费、重启后 pending 尚在/已消费不再出现、区块结构与观察语气、HTML 转义、system_prompt 完全不被修改、TextPart 带临时标记、同请求不重复追加、无 pending 不改动、enabled 关闭与运行时切换、日志不含正文/原始 umo、静态禁用 API 检查、metadata 与 schema 校验。
 
 尚未做的验证：真实 AstrBot 容器加载与真人聊天测试（见设计文档 §9 的部署后验收清单）。
 
