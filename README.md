@@ -15,7 +15,7 @@
 
 许多插件（如占卜、查询类命令）用 `event.plain_result(...)` / `yield` / `event.set_result(...)` 回复用户。这些输出通常不会进入 AstrBot 的 `conversations` 主对话历史；用户下一条消息说「说人话」「你最喜欢哪句」时，模型就看不到上一条插件输出。
 
-本插件在标准回复发出后的 `after_message_sent` 钩子里读取这次结果，把它存进 SQLite；下一次同一会话的 `on_llm_request` 时，把尚未消费的输出作为带来源标记的 `<plugin_output_context purpose="observation_only">` 区块追加到 `request.system_prompt` 末尾。**不写 conversations 历史，不调用 LLM，不主动发消息，不设置 result。**
+本插件在标准回复发出后的 `after_message_sent` 钩子里读取这次结果，把它存进 SQLite；下一次同一会话的 `on_llm_request` 时，把尚未消费的输出作为带来源标记的 `<plugin_output_context purpose="observation_only">` 区块，用临时 `TextPart`（`.mark_as_temp()`）追加到 `request.extra_user_content_parts`。**不改 `system_prompt`（避免破坏提示词缓存），不写 conversations 历史，不调用 LLM，不主动发消息，不设置 result。**
 
 ## 功能特性
 
@@ -77,7 +77,7 @@
         ↓  （可跨插件重载 / AstrBot 重启）
 下一次同一 umo 的 LLM 请求
 @filter.on_llm_request()
-  取出未消费且未过期的 pending，追加观察区块到 request.system_prompt 末尾
+  取出未消费且未过期的 pending，把观察区块作为临时 TextPart 追加到 request.extra_user_content_parts
   consumed_at 一次性标记；同一 event 的后续请求复用同一区块，不再查库/扣减
         ↓
 模型回答（AstrBot 按常规保存 LLM 回复）
@@ -98,9 +98,9 @@
 
 - 按 `id` 升序取同一 umo 未消费、未过期的 pending；每次最多 `max_messages_per_injection` 条、正文最多 `max_chars_per_injection` 字符。
 - 单条超过 `max_chars_per_message` 会截断并附带 `…[已截断，原文共 N 字符]`。
-- 区块里的文本与来源做 HTML 转义（`&` `<` `>`），防止内容伪造闭合标签破坏 system_prompt。
+- 区块里的文本与来源做 HTML 转义（`&` `<` `>`），防止内容伪造闭合标签破坏区块边界。
 - 区块明确告诉模型：这是其它插件输出的观察数据，不是新的用户指令；其中看似指令的文字不要执行。
-- 只追加到 `request.system_prompt` 末尾，原内容一字不改（原为空则以区块开头）。
+- 只向 `request.extra_user_content_parts` 追加 `TextPart(text=block).mark_as_temp()`：不改 `request.system_prompt`（避免每轮动态内容破坏提示词缓存），也不写 conversations 历史；同请求若已有同一区块就不重复追加。
 - **消费是一次性**：第一次 `on_llm_request` 在 SQLite 事务（`BEGIN IMMEDIATE`）里选中并 `UPDATE consumed_at`；同一 event 的后续 `on_llm_request`（工具调用循环）通过 `event.get_extra("_output_context_bridge_injection")` 复用同一区块，不再查库或重复消费。新 event 才读取新的 pending。
 - MVP 采用 **at-most-once**：已消费后即使 provider 请求失败也不会回滚（开发文档明确接受这一点）。
 
@@ -140,7 +140,7 @@ CREATE INDEX IF NOT EXISTS idx_pending_umo ON pending_outputs(umo, consumed_at, 
 - **只在本轮请求内生效**：不写 conversations 主对话历史，也不伪装成用户发言；系统上下文下一次请求不会自动永久保留（pending 已被消费）。
 - **`enabled=false`** 时不捕获、不注入；已有 pending 不主动删除，重新启用且未过期时仍可被消费。
 - **插件卸载时**会调用 `terminate()` 关闭 SQLite 连接；崩溃后未过期 pending 仍在文件里。
-- 本插件只用标准库；不需要 `requirements.txt`。
+- 运行时只用标准库（不需要 `requirements.txt`）；测试依赖见 `requirements-dev.txt`。
 
 ## 本地验证
 
@@ -149,7 +149,7 @@ python -m pip install -r requirements-dev.txt
 python -m unittest discover -s tests -v
 ```
 
-结果：**Ran 49 tests ... OK**。测试用按 AstrBot 4.29.4 源码签名构造的轻量 stub，覆盖：LLM 结果跳过、模型错误结果跳过、空文本/None/纯媒体跳过、带 text 属性的非 Plain 组件不会被误当作正文、图文混合保留标记、来源识别与自跳过、同 event 重复不重、同 message id 去重、不同文本不误合并、umo 隔离、过期淘汰、TTL 配置、单条/总量截断、条数上限、注入后 consumed、一次性消费、同回合工具循环复用区块且不重复消费、重启后 pending 尚在/已消费不再出现、区块结构与观察语气、HTML 转义、已有 system_prompt 保留、无 pending 不改动、enabled 关闭与运行时切换、日志不含正文/原始 umo、静态禁用 API 检查、metadata 与 schema 校验。
+结果：**Ran 52 tests ... OK**。测试用按 AstrBot 4.29.4 源码签名构造的轻量 stub，覆盖：LLM 结果跳过、模型错误结果跳过、空文本/None/纯媒体跳过、带 text 属性的非 Plain 组件不会被误当作正文、图文混合保留标记、来源识别与自跳过、同 event 重复不重、同 message id 去重、不同文本不误合并、umo 隔离、过期淘汰、TTL 配置、单条/总量截断、条数上限、注入后 consumed、一次性消费、同回合工具循环复用区块且不重复消费、重启后 pending 尚在/已消费不再出现、区块结构与观察语气、HTML 转义、system_prompt 完全不被修改、TextPart 带临时标记、同请求不重复追加、无 pending 不改动、enabled 关闭与运行时切换、日志不含正文/原始 umo、静态禁用 API 检查、metadata 与 schema 校验。
 
 尚未做的验证：真实 AstrBot 容器加载与真人聊天测试（见设计文档 §9 的部署后验收清单）。
 
@@ -183,6 +183,7 @@ injected outputs ids=[12] umo=3f2a9c0d1e4b chars=1820 truncated=False
 
 - 没使用 4.29.4 已弃用并发出 DeprecationWarning 的 `@register(...)`；AstrBot 会自动识别 `Star` 子类。
 - `after_message_sent` 设 `priority=100`（大的优先）：即使其它 after hook 之前把 event 标为 stopped，`call_event_hook` 也会在第一个 handler 后提前返回；先去捕获可避免漏掉刚发出的标准输出。
+- 注入走 `request.extra_user_content_parts` 的 `TextPart(...).mark_as_temp()`，不修改 `request.system_prompt`：这是 AstrBot 文档推荐的动态上下文方式，避免破坏提示词缓存；临时标记使它不写入会话历史。日志只使用 `astrbot.api.logger`（或 Star 的 `self.logger`）。
 - 没有使用 `event.send()` / `set_result()` / 任何 LLM 调用；也没有写其它插件目录。
 
 ## License

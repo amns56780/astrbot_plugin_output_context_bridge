@@ -5,7 +5,6 @@ from __future__ import annotations
 import hashlib
 import html
 import inspect
-import logging
 import sqlite3
 import time
 from dataclasses import dataclass
@@ -13,10 +12,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from astrbot.api import logger
 from astrbot.api.event import AstrMessageEvent, filter
 from astrbot.api.message_components import Plain
 from astrbot.api.provider import ProviderRequest
 from astrbot.api.star import Context, Star, StarTools
+from astrbot.core.agent.message import TextPart
 
 PLUGIN_NAME = "astrbot_plugin_output_context_bridge"
 
@@ -307,14 +308,14 @@ class OutputContextBridgePlugin(Star):
     def _diag(self, level: str, message: str, *args: Any) -> None:
         if not self._config_value("log_diagnostics"):
             return
-        log = getattr(self, "logger", None) or logging.getLogger(PLUGIN_NAME)
+        log = getattr(self, "logger", None) or logger
         try:
             getattr(log, level)(message, *args)
         except Exception:
             pass
 
     def _warn(self, message: str, *args: Any) -> None:
-        log = getattr(self, "logger", None) or logging.getLogger(PLUGIN_NAME)
+        log = getattr(self, "logger", None) or logger
         try:
             log.warning(message, *args)
         except Exception:
@@ -430,15 +431,13 @@ class OutputContextBridgePlugin(Star):
             block = state.get("block") if isinstance(state, dict) else state
             if not isinstance(block, str) or not block:
                 return
-            current = getattr(request, "system_prompt", "") or ""
-            if block in current:
+            parts = getattr(request, "extra_user_content_parts", None)
+            if parts is None:
                 return
-            if not current:
-                request.system_prompt = block
-            elif current.endswith("\n"):
-                request.system_prompt = f"{current}\n{block}"
-            else:
-                request.system_prompt = f"{current}\n\n{block}"
+            for part in parts:
+                if getattr(part, "text", None) == block:
+                    return
+            parts.append(TextPart(text=block).mark_as_temp())
         except Exception as exc:
             self._warn("output injection failed: %s", type(exc).__name__)
 
