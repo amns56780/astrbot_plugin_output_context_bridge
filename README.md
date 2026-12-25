@@ -7,7 +7,7 @@
 一个独立的 AstrBot 通用插件：其它插件通过 **AstrBot 标准结果管线** 发出的非 LLM 输出，会在同一会话的下一次 LLM 请求里作为**系统观察上下文**出现，不需要修改 `cyber_divination` 等任何业务插件。
 
 - 目标环境：**AstrBot 4.29.4**（`astrbot_version` 为 `>=4.29.4,<4.30`）
-- 依赖：仅 Python 标准库（`sqlite3` 等），无第三方依赖
+- 依赖：运行时仅用 Python 标准库（`sqlite3` 等）；运行测试需要 PyYAML（见 `requirements-dev.txt`）
 - 作者：amns56780，DeepSeek
 - 许可证：[MIT](LICENSE)
 
@@ -145,6 +145,7 @@ CREATE INDEX IF NOT EXISTS idx_pending_umo ON pending_outputs(umo, consumed_at, 
 ## 本地验证
 
 ```powershell
+python -m pip install -r requirements-dev.txt
 python -m unittest discover -s tests -v
 ```
 
@@ -163,6 +164,7 @@ astrbot_plugin_output_context_bridge/
 ├── LICENSE                     MIT
 ├── .gitignore
 ├── .github/workflows/tests.yml GitHub Actions 单元测试
+├── requirements-dev.txt        测试依赖（PyYAML）
 └── tests/test_context_bridge.py
 ```
 
