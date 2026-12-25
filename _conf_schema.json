@@ -1,0 +1,58 @@
+{
+  "enabled": {
+    "description": "启用插件输出上下文桥接",
+    "type": "bool",
+    "default": true,
+    "hint": "开启：捕获标准结果管线里的非 LLM 插件输出，并在下一次同会话 LLM 请求中注入。关闭：既不捕获也不注入；已存的 pending 不删除，重新开启且未过期仍会被注入。无需卸载插件。"
+  },
+  "ttl_seconds": {
+    "description": "未消费输出的保留时间（秒）",
+    "type": "int",
+    "default": 3600,
+    "hint": "超过这个时间还没被 LLM 请求消费的输出会被清理，不再注入。默认 3600（1 小时）；滑杆范围 10–86400 秒。",
+    "slider": {
+      "min": 10,
+      "max": 86400,
+      "step": 10
+    }
+  },
+  "max_messages_per_injection": {
+    "description": "每次注入最多几条输出",
+    "type": "int",
+    "default": 3,
+    "hint": "一次 LLM 请求最多带入几条未消费的插件输出。默认 3；滑杆范围 1–20。超出的留到下一次请求。",
+    "slider": {
+      "min": 1,
+      "max": 20,
+      "step": 1
+    }
+  },
+  "max_chars_per_message": {
+    "description": "单条输出最多保留多少字符",
+    "type": "int",
+    "default": 4000,
+    "hint": "单条输出超过这个长度会被截断，并附上「已截断，原文共 N 字符」。默认 4000；滑杆范围 100–20000。",
+    "slider": {
+      "min": 100,
+      "max": 20000,
+      "step": 100
+    }
+  },
+  "max_chars_per_injection": {
+    "description": "单次注入的总字符上限",
+    "type": "int",
+    "default": 12000,
+    "hint": "一次注入里所有输出正文的字符总和上限（不含区块包装）。默认 12000；滑杆范围 100–60000。超出预算的输出留到下一次请求。",
+    "slider": {
+      "min": 100,
+      "max": 60000,
+      "step": 100
+    }
+  },
+  "log_diagnostics": {
+    "description": "记录诊断日志",
+    "type": "bool",
+    "default": true,
+    "hint": "开启后记录捕获/注入诊断日志，只含 umo 哈希、输出 id、字符数和是否截断，不含正文与原始 umo。默认开启。"
+  }
+}

@@ -1,0 +1,14 @@
+name: astrbot_plugin_output_context_bridge
+display_name: 插件输出上下文桥接
+desc: 将经过 AstrBot 标准结果管线发送的插件输出（命令回复等非 LLM 结果）暂存下来，在下一次同一会话的 LLM 请求中作为观察上下文提供给模型，让模型能接着回答用户的后续追问。不需要修改任何业务插件。
+short_desc: 让下一轮 LLM 看见上一轮插件输出。
+author: amns56780，DeepSeek
+version: 1.0.0
+repo: https://github.com/amns56780/astrbot_plugin_output_context_bridge
+category: ai_context
+tags:
+  - context
+  - memory
+  - llm
+  - plugin-output
+astrbot_version: ">=4.29.4,<4.30"
